@@ -13,8 +13,8 @@ func envFrom(m map[string]string) Getenv {
 
 func TestLoadDefaults(t *testing.T) {
 	c, err := Load(envFrom(map[string]string{
-		"WAITFORDB_USER":     "sonarr",
-		"WAITFORDB_DATABASE": "sonarr-main",
+		"WAITFORDB_USER":     "appuser",
+		"WAITFORDB_DATABASE": "appdb",
 		"WAITFORDB_HOST":     "db",
 	}))
 	if err != nil {
