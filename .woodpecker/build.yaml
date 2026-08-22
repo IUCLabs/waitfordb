@@ -2,21 +2,6 @@ when:
   - event: [pull_request, push]
 
 steps:
-  - name: test
-    image: golang:1.25
-    commands:
-      - go test -race ./...
-    backend_options:
-      kubernetes:
-        serviceAccountName: default
-        resources:
-          requests:
-            memory: 512Mi
-            cpu: 1
-          limits:
-            memory: 2Gi
-            cpu: 2
-
   # Validate the image builds without pushing. The CA-baked buildx plugin trusts
   # the internal registry's CA; the plain woodpeckerci plugin fails x509 here.
   - name: build-check
