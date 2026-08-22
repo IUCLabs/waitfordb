@@ -6,7 +6,7 @@ GOFLAGS := -ldflags="-s -w -X main.version=$(VERSION)"
 OS      ?= $(shell go env GOOS)
 ARCH    ?= $(shell go env GOARCH)
 
-.PHONY: all build test test-integration lint fmt clean docker patch minor major _tag
+.PHONY: all build test test-integration lint fmt pre-commit clean docker patch minor major _tag
 
 all: build
 
@@ -26,6 +26,12 @@ lint:
 
 fmt:
 	gofmt -w .
+
+# Run the pre-commit hooks across the whole tree. uvx fetches pre-commit on
+# demand; falls back to a bare pre-commit on PATH if uvx is absent.
+pre-commit:
+	@if command -v uvx >/dev/null 2>&1; then uvx pre-commit run --all-files; \
+	else pre-commit run --all-files; fi
 
 clean:
 	rm -rf $(DIST)
