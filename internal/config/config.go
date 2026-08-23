@@ -20,11 +20,23 @@ const (
 var defaultPort = map[string]string{
 	"postgres": "5432",
 	"mysql":    "3306",
+	"valkey":   "6379",
 }
+
+// Secret formats natively understood via WAITFORDB_SECRET_FORMAT (or
+// autodetection): operator-generated secrets injected wholesale with envFrom.
+const (
+	FormatCNPG   = "cnpg"   // CNPG <cluster>-app secret: host/port/dbname/user/password keys
+	FormatValkey = "valkey" // valkey-operator user secrets: key = username, value = password
+)
 
 // Config is the resolved, validated configuration for a single run.
 type Config struct {
 	Driver string
+
+	// SecretFormat records which operator secret convention supplied the
+	// connection parameters ("" when none).
+	SecretFormat string
 
 	// DSN, when set, is a full driver-native connection string that overrides
 	// the discrete Host/Port/User/Password/Database fields.
@@ -57,26 +69,79 @@ func errf(format string, a ...any) *Error { return &Error{msg: fmt.Sprintf(forma
 type Getenv func(string) string
 
 // Load resolves configuration from env. Connection-parameter precedence is
-// DSN > WAITFORDB_* > PG* (the libpq fallback applies to the postgres driver
-// only).
+// DSN > WAITFORDB_* > PG* > operator-secret keys (the libpq fallback applies
+// to the postgres driver only).
 func Load(get Getenv) (Config, error) {
 	c := Config{
-		Driver:         firstNonEmpty(get("WAITFORDB_DRIVER"), DefaultDriver),
+		Driver:         strings.ToLower(strings.TrimSpace(get("WAITFORDB_DRIVER"))),
 		DSN:            get("WAITFORDB_DSN"),
 		ConnectTimeout: DefaultConnectTimeout,
 		Interval:       DefaultInterval,
 	}
-	c.Driver = strings.ToLower(strings.TrimSpace(c.Driver))
+	if c.Driver == "redis" {
+		c.Driver = "valkey"
+	}
 
-	pg := c.Driver == "postgres"
+	c.Host = get("WAITFORDB_HOST")
+	c.Port = get("WAITFORDB_PORT")
+	c.User = get("WAITFORDB_USER")
+	c.Password = get("WAITFORDB_PASSWORD")
+	c.Database = get("WAITFORDB_DATABASE")
+	c.SSLMode = get("WAITFORDB_SSLMODE")
 
-	// WAITFORDB_* first, then the libpq PG* fallback for postgres.
-	c.Host = pick(get, pg, "WAITFORDB_HOST", "PGHOST")
-	c.Port = pick(get, pg, "WAITFORDB_PORT", "PGPORT")
-	c.User = pick(get, pg, "WAITFORDB_USER", "PGUSER")
-	c.Password = pick(get, pg, "WAITFORDB_PASSWORD", "PGPASSWORD")
-	c.Database = pick(get, pg, "WAITFORDB_DATABASE", "PGDATABASE")
-	c.SSLMode = pick(get, pg, "WAITFORDB_SSLMODE", "PGSSLMODE")
+	format := strings.ToLower(strings.TrimSpace(get("WAITFORDB_SECRET_FORMAT")))
+	formatExplicit := format != ""
+	if formatExplicit {
+		if format != FormatCNPG && format != FormatValkey {
+			return Config{}, errf("unsupported WAITFORDB_SECRET_FORMAT %q (supported: %s, %s)", format, FormatCNPG, FormatValkey)
+		}
+	} else {
+		format = detectFormat(get, c)
+	}
+
+	// An explicit driver wins; otherwise the secret format implies it, falling
+	// back to the historical postgres default.
+	if c.Driver == "" {
+		switch format {
+		case FormatValkey:
+			c.Driver = "valkey"
+		default:
+			c.Driver = DefaultDriver
+		}
+	}
+	if formatExplicit && !formatMatchesDriver(format, c.Driver) {
+		return Config{}, errf("WAITFORDB_SECRET_FORMAT %q does not apply to driver %q", format, c.Driver)
+	}
+	if formatMatchesDriver(format, c.Driver) {
+		c.SecretFormat = format
+	}
+
+	// The libpq PG* fallback for still-unset postgres fields.
+	if c.Driver == "postgres" {
+		fill(&c.Host, get("PGHOST"))
+		fill(&c.Port, get("PGPORT"))
+		fill(&c.User, get("PGUSER"))
+		fill(&c.Password, get("PGPASSWORD"))
+		fill(&c.Database, get("PGDATABASE"))
+		fill(&c.SSLMode, get("PGSSLMODE"))
+	}
+
+	// Operator-secret keys fill whatever is still unset.
+	switch c.SecretFormat {
+	case FormatCNPG:
+		fill(&c.Host, get("host"))
+		fill(&c.Port, get("port"))
+		fill(&c.Database, get("dbname"))
+		fill(&c.User, firstNonEmpty(get("user"), get("username")))
+		fill(&c.Password, get("password"))
+	case FormatValkey:
+		if c.User == "" && get("_operator") != "" {
+			c.User = "_operator"
+		}
+		if c.Password == "" && c.User != "" {
+			c.Password = get(c.User)
+		}
+	}
 
 	if c.Host == "" {
 		c.Host = DefaultHost
@@ -102,9 +167,44 @@ func Load(get Getenv) (Config, error) {
 	return c, nil
 }
 
+// detectFormat recognises operator-generated secrets injected via envFrom.
+// CNPG <cluster>-app secrets carry lowercase host/dbname/user keys; valkey
+// user secrets carry one key per username (system users start with "_").
+func detectFormat(get Getenv, c Config) string {
+	if get("host") != "" && get("dbname") != "" && (get("user") != "" || get("username") != "") {
+		return FormatCNPG
+	}
+	if get("_operator") != "" || get("_replication") != "" {
+		return FormatValkey
+	}
+	// An explicit ACL user whose password key is present, with no SQL database
+	// configured anywhere, is the valkey users-secret shape.
+	if (c.Driver == "" || c.Driver == "valkey") && c.User != "" && c.Password == "" &&
+		c.Database == "" && get("PGDATABASE") == "" && get(c.User) != "" {
+		return FormatValkey
+	}
+	return ""
+}
+
+func formatMatchesDriver(format, driver string) bool {
+	switch format {
+	case FormatCNPG:
+		return driver == "postgres"
+	case FormatValkey:
+		return driver == "valkey"
+	}
+	return false
+}
+
+func fill(dst *string, v string) {
+	if *dst == "" {
+		*dst = v
+	}
+}
+
 func (c Config) validate() error {
 	if _, ok := defaultPort[c.Driver]; !ok {
-		return errf("unsupported WAITFORDB_DRIVER %q (supported: postgres, mysql)", c.Driver)
+		return errf("unsupported WAITFORDB_DRIVER %q (supported: postgres, mysql, valkey/redis)", c.Driver)
 	}
 	if c.Interval <= 0 {
 		return errf("WAITFORDB_INTERVAL must be > 0")
@@ -116,7 +216,8 @@ func (c Config) validate() error {
 		return errf("WAITFORDB_TIMEOUT must be >= 0")
 	}
 	// With a DSN the discrete fields are optional (the DSN carries them).
-	if c.DSN == "" {
+	// Valkey needs neither a database nor a user (unauthenticated PING is valid).
+	if c.DSN == "" && c.Driver != "valkey" {
 		if c.Database == "" {
 			return errf("no database configured: set WAITFORDB_DATABASE (or PGDATABASE for postgres) or WAITFORDB_DSN")
 		}
@@ -132,11 +233,17 @@ func (c Config) validate() error {
 func (c Config) Redacted() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "driver=%s", c.Driver)
+	if c.SecretFormat != "" {
+		fmt.Fprintf(&b, " secret_format=%s", c.SecretFormat)
+	}
 	if c.DSN != "" {
 		fmt.Fprintf(&b, " dsn=%s", redactDSN(c.DSN))
 	} else {
-		fmt.Fprintf(&b, " addr=%s:%s database=%s user=%s password=%s",
-			c.Host, c.Port, c.Database, c.User, redactSecret(c.Password))
+		fmt.Fprintf(&b, " addr=%s:%s", c.Host, c.Port)
+		if c.Database != "" {
+			fmt.Fprintf(&b, " database=%s", c.Database)
+		}
+		fmt.Fprintf(&b, " user=%s password=%s", c.User, redactSecret(c.Password))
 		if c.SSLMode != "" {
 			fmt.Fprintf(&b, " sslmode=%s", c.SSLMode)
 		}
@@ -200,18 +307,6 @@ func redactKeyword(dsn, key string) string {
 		valEnd++
 	}
 	return dsn[:valStart] + "***" + dsn[valEnd:]
-}
-
-// pick returns the WAITFORDB_* value, falling back to the PG* value only when
-// fallback is true (postgres).
-func pick(get Getenv, fallback bool, primary, secondary string) string {
-	if v := get(primary); v != "" {
-		return v
-	}
-	if fallback {
-		return get(secondary)
-	}
-	return ""
 }
 
 func firstNonEmpty(vals ...string) string {

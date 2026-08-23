@@ -1,6 +1,7 @@
-// waitfordb blocks until a target database answers SELECT 1 under the given
-// credentials, then exits 0. It is designed to run as a Kubernetes
-// initContainer, configured entirely by environment variables.
+// waitfordb blocks until a target database answers a liveness query (SELECT 1,
+// or PING for valkey/redis) under the given credentials, then exits 0. It is
+// designed to run as a Kubernetes initContainer, configured entirely by
+// environment variables.
 //
 // Exit codes: 0 ready, 1 timeout, 2 configuration error.
 package main
@@ -145,7 +146,7 @@ func plural(n int) string {
 }
 
 func usage() {
-	fmt.Fprint(os.Stderr, `waitfordb — block until a database is ready (SELECT 1 succeeds).
+	fmt.Fprint(os.Stderr, `waitfordb — block until a database is ready (SELECT 1 / PING succeeds).
 
 Usage:
   waitfordb            wait using the WAITFORDB_*/PG* environment variables
@@ -153,7 +154,7 @@ Usage:
   waitfordb help       print this help
 
 Environment:
-  WAITFORDB_DRIVER           postgres (default) or mysql
+  WAITFORDB_DRIVER           postgres (default), mysql, or valkey (alias: redis)
   WAITFORDB_HOST             database host           (PGHOST fallback)
   WAITFORDB_PORT             database port           (PGPORT fallback)
   WAITFORDB_USER             username                (PGUSER fallback)
@@ -161,11 +162,14 @@ Environment:
   WAITFORDB_DATABASE         database name           (PGDATABASE fallback)
   WAITFORDB_SSLMODE          postgres sslmode        (PGSSLMODE fallback)
   WAITFORDB_DSN              full connection string (overrides the fields above)
+  WAITFORDB_SECRET_FORMAT    operator secret shape injected via envFrom:
+                             cnpg (CNPG <cluster>-app) or valkey (valkey-operator);
+                             autodetected when unset
   WAITFORDB_TIMEOUT          total wait budget, Go duration; 0 = forever (default 0)
   WAITFORDB_INTERVAL         gap between retries    (default 2s)
   WAITFORDB_CONNECT_TIMEOUT  per-attempt connect timeout (default 5s)
 
-Precedence for connection parameters: WAITFORDB_DSN > WAITFORDB_* > PG*.
+Precedence: WAITFORDB_DSN > WAITFORDB_* > PG* > operator-secret keys.
 Exit codes: 0 ready, 1 timeout/interrupted, 2 configuration error.
 `)
 }
