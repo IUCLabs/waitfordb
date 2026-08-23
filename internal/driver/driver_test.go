@@ -8,7 +8,7 @@ import (
 )
 
 func TestGetRegisteredDrivers(t *testing.T) {
-	for _, name := range []string{"postgres", "mysql"} {
+	for _, name := range []string{"postgres", "mysql", "valkey"} {
 		if _, err := Get(name); err != nil {
 			t.Errorf("Get(%q) failed: %v", name, err)
 		}
