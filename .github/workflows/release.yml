@@ -1,0 +1,17 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+jobs:
+  # ghcr.io/iuclabs/waitfordb: the shared workflow names the image after the repo
+  release:
+    uses: IUCLabs/workflows/.github/workflows/release-go-image.yml@v0.2.0
+    permissions:
+      contents: read
+      packages: write
+    with:
+      main: .
