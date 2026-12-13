@@ -16,9 +16,9 @@ import (
 	"testing"
 	"time"
 
-	"git.unkin.net/unkin/waitfordb/internal/config"
-	"git.unkin.net/unkin/waitfordb/internal/driver"
-	"git.unkin.net/unkin/waitfordb/internal/wait"
+	"github.com/IUCLabs/waitfordb/internal/config"
+	"github.com/IUCLabs/waitfordb/internal/driver"
+	"github.com/IUCLabs/waitfordb/internal/wait"
 )
 
 func TestIntegrationPostgresComesUpLate(t *testing.T) {
