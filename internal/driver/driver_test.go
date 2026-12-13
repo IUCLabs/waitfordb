@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"git.unkin.net/unkin/waitfordb/internal/config"
+	"github.com/IUCLabs/waitfordb/internal/config"
 )
 
 func TestGetRegisteredDrivers(t *testing.T) {
