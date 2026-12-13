@@ -58,7 +58,7 @@ Wait for a CNPG cluster:
 ```yaml
 initContainers:
   - name: wait-for-db
-    image: artifactapi.k8s.syd1.au.unkin.net/docker-internal/waitfordb:latest
+    image: ghcr.io/iuclabs/waitfordb:latest
     envFrom:
       - secretRef:
           name: mydb-app # CNPG <cluster>-app secret
@@ -72,7 +72,7 @@ Wait for a valkey-operator instance:
 ```yaml
 initContainers:
   - name: wait-for-valkey
-    image: artifactapi.k8s.syd1.au.unkin.net/docker-internal/waitfordb:latest
+    image: ghcr.io/iuclabs/waitfordb:latest
     envFrom:
       - secretRef:
           name: internal-myapp-valkey-system-passwords
@@ -113,7 +113,7 @@ Drop this initContainer into a Deployment/StatefulSet. It reuses the same
 ```yaml
 initContainers:
   - name: wait-for-db
-    image: artifactapi.k8s.syd1.au.unkin.net/docker-internal/waitfordb:latest
+    image: ghcr.io/iuclabs/waitfordb:latest
     env:
       - name: WAITFORDB_HOST
         value: postgres-rw.default.svc.cluster.local
@@ -163,8 +163,8 @@ make docker            # build the container image locally
 ```
 
 Releases are cut by tagging: `make patch|minor|major` bumps the semver tag and
-pushes it, which triggers the Woodpecker pipeline to build and push
-`artifactapi.k8s.syd1.au.unkin.net/docker-internal/waitfordb:<tag>` (and `latest`).
+pushes it, which triggers the GitHub release workflow to build and push
+`ghcr.io/iuclabs/waitfordb:<tag>` (and `latest`).
 
 ## Adding a driver
 

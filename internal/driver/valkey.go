@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"git.unkin.net/unkin/waitfordb/internal/config"
+	"github.com/IUCLabs/waitfordb/internal/config"
 )
 
 func init() { register(valkey{}) }

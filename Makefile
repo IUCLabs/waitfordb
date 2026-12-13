@@ -1,6 +1,6 @@
 BINARY  := waitfordb
 DIST    := dist
-IMAGE   := artifactapi.k8s.syd1.au.unkin.net/docker-internal/waitfordb
+IMAGE   := ghcr.io/iuclabs/waitfordb
 VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 GOFLAGS := -ldflags="-s -w -X main.version=$(VERSION)"
 OS      ?= $(shell go env GOOS)
@@ -41,7 +41,7 @@ docker:
 	docker build --build-arg VERSION=$(VERSION) -t $(IMAGE):$(VERSION) .
 
 # Bump helpers — read the latest semver tag and create the next one, then push
-# it so the Woodpecker tag pipeline builds and publishes the image.
+# it so the GitHub release workflow builds and publishes the image.
 _LATEST := $(shell git tag --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$$' | head -1)
 _BASE   := $(if $(_LATEST),$(_LATEST),v0.0.0)
 _MAJ    := $(shell echo $(_BASE) | sed 's/^v//' | cut -d. -f1)

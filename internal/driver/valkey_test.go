@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"git.unkin.net/unkin/waitfordb/internal/config"
-	"git.unkin.net/unkin/waitfordb/internal/wait"
+	"github.com/IUCLabs/waitfordb/internal/config"
+	"github.com/IUCLabs/waitfordb/internal/wait"
 )
 
 // fakeValkey is a minimal RESP server. With user/password set it rejects
