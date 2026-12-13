@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/IUCLabs/waitfordb/internal/config"
+	"git.unkin.net/unkin/waitfordb/internal/config"
 )
 
 // Pinger is a live handle to a database that can answer a trivial liveness

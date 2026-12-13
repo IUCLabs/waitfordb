@@ -1,4 +1,4 @@
-module github.com/IUCLabs/waitfordb
+module git.unkin.net/unkin/waitfordb
 
 go 1.25
 

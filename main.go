@@ -15,9 +15,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/IUCLabs/waitfordb/internal/config"
-	"github.com/IUCLabs/waitfordb/internal/driver"
-	"github.com/IUCLabs/waitfordb/internal/wait"
+	"git.unkin.net/unkin/waitfordb/internal/config"
+	"git.unkin.net/unkin/waitfordb/internal/driver"
+	"git.unkin.net/unkin/waitfordb/internal/wait"
 )
 
 // version is overridden at build time via -ldflags "-X main.version=...".

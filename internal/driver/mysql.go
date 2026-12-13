@@ -3,7 +3,7 @@ package driver
 import (
 	"fmt"
 
-	"github.com/IUCLabs/waitfordb/internal/config"
+	"git.unkin.net/unkin/waitfordb/internal/config"
 	"github.com/go-sql-driver/mysql"
 )
 

@@ -5,7 +5,7 @@ import (
 	"net/url"
 	"strconv"
 
-	"github.com/IUCLabs/waitfordb/internal/config"
+	"git.unkin.net/unkin/waitfordb/internal/config"
 	_ "github.com/jackc/pgx/v5/stdlib" // registers the "pgx" database/sql driver
 )
 
